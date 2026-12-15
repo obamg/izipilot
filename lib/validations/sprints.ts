@@ -91,6 +91,19 @@ function requireTeamIfTouched(
 }
 
 // ── Sprint task ──────────────────────────────────────────────────────────────
+// YYYY-MM-DD, année à 4 chiffres et date réelle. Un champ date laisse taper
+// « 20266 » : la tâche s'enregistrait, puis toISOString() levait RangeError et
+// cassait la réponse et tout le tableau du sprint (HTTP 500).
+const dueDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide (AAAA-MM-JJ)")
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+  }, "Date invalide")
+  .nullable()
+  .optional();
+
 export const createSprintTaskSchema = z.object({
   sprintId: z.string().nullable().optional(), // null/absent → backlog
   krId: z.string().nullable().optional(),
@@ -102,7 +115,7 @@ export const createSprintTaskSchema = z.object({
   assigneeId: z.string().nullable().optional(),
   priority: taskPriorityEnum.default("MEDIUM"),
   storyPoints: z.number().int().min(0).max(1000).nullable().optional(),
-  dueDate: z.string().nullable().optional(),
+  dueDate: dueDateSchema,
 }).superRefine(requireTeam);
 
 export const updateSprintTaskSchema = z.object({
@@ -123,7 +136,7 @@ export const updateSprintTaskSchema = z.object({
   krId: z.string().nullable().optional(),
   sprintId: z.string().nullable().optional(), // move between sprint ↔ backlog
   sortOrder: z.number().int().min(0).optional(),
-  dueDate: z.string().nullable().optional(),
+  dueDate: dueDateSchema,
 }).superRefine(requireTeamIfTouched);
 
 // Lightweight schema for board drag (status + position only).
